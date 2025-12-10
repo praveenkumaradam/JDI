@@ -1,0 +1,14 @@
+{
+    "IsEncrypted": false,
+    "Values": {
+        "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+        "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+        "BLOB_CONNECTION_STRING": "DefaultEndpointsProtocol=https;AccountName=YOUR_ACCOUNT;AccountKey=YOUR_KEY;EndpointSuffix=core.usgovcloudapi.net",
+        "BLOB_CONTAINER_NAME": "your-container-name",
+        "SP_SITE_URL": "https://yourcompany.sharepoint.com/sites/YourSite",
+        "SP_DOCUMENT_LIBRARY": "Documents",
+        "SP_CLIENT_ID": "your-app-registration-client-id",
+        "SP_CLIENT_SECRET": "your-app-registration-client-secret",
+        "SP_TENANT_ID": "your-azure-ad-tenant-id"
+    }
+}
