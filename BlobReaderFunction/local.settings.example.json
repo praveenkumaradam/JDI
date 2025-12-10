@@ -9,6 +9,10 @@
         "SP_DOCUMENT_LIBRARY": "Documents",
         "SP_CLIENT_ID": "your-app-registration-client-id",
         "SP_CLIENT_SECRET": "your-app-registration-client-secret",
-        "SP_TENANT_ID": "your-azure-ad-tenant-id"
+        "SP_TENANT_ID": "your-azure-ad-tenant-id",
+        "DATAVERSE_TENANT_ID": "your-azure-ad-tenant-id",
+        "DATAVERSE_CLIENT_ID": "your-dataverse-app-registration-client-id",
+        "DATAVERSE_CLIENT_SECRET": "your-dataverse-app-registration-client-secret",
+        "DATAVERSE_RESOURCE_URL": "https://yourorg.crm9.dynamics.com"
     }
 }

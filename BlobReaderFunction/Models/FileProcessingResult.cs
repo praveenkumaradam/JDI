@@ -24,4 +24,14 @@ public class FileProcessingResult
     /// SharePoint URL of the uploaded file
     /// </summary>
     public string? SharePointUrl { get; set; }
+
+    /// <summary>
+    /// Dataverse record ID (GUID) of the created jdi_document activity
+    /// </summary>
+    public string? DataverseRecordId { get; set; }
+
+    /// <summary>
+    /// Status of Dataverse record creation (e.g., "Created", "Failed")
+    /// </summary>
+    public string? DataverseStatus { get; set; }
 }

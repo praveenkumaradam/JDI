@@ -141,6 +141,28 @@ public class ProcessBlobFiles
                 });
             }
 
+            // Read and validate Dataverse configuration
+            var dataverseConfig = DataverseConfig.FromEnvironmentVariables();
+            _logger.LogInformation("Dataverse configuration loaded. Resource URL: {ResourceUrl}, ClientId: {ClientId}", 
+                dataverseConfig.ResourceUrl, dataverseConfig.ClientId);
+
+            var (isValid, errorMessage) = dataverseConfig.Validate();
+            if (!isValid)
+            {
+                _logger.LogError("Missing or invalid Dataverse configuration: {Error}", errorMessage);
+                return new BadRequestObjectResult(new BlobResponse
+                {
+                    Status = "Error",
+                    Message = $"Dataverse configuration error: {errorMessage}",
+                    FolderPath = blobFilePath,
+                    FilesCount = 0,
+                    FilesProcessed = 0,
+                    FilesFailed = 0
+                });
+            }
+
+            _logger.LogInformation("✓ All configurations validated successfully (Blob Storage, SharePoint, Dataverse)");
+
             // Create Blob Storage service and retrieve files
             var blobServiceLogger = _loggerFactory.CreateLogger<BlobStorageService>();
             var blobService = new BlobStorageService(connectionString, containerName, blobServiceLogger);
@@ -245,12 +267,63 @@ public class ProcessBlobFiles
                 {
                     _logger.LogInformation("  SharePoint URL: {SharePointUrl}", sharePointUrl);
                 }
+
+                // Create Dataverse record after successful SharePoint upload
+                string? dataverseRecordId = null;
+                string dataverseStatus = "Not Created";
+
+                try
+                {
+                    _logger.LogInformation("Creating Dataverse jdi_document record...");
+                    
+                    // Initialize Dataverse service
+                    var dvLogger = _loggerFactory.CreateLogger<DataverseService>();
+                    var dvAuthLogger = _loggerFactory.CreateLogger<DataverseAuthHelper>();
+                    var dvHttpClient = new HttpClient();
+                    var memoryCache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
+                        new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+                    
+                    var dataverseAuthHelper = new DataverseAuthHelper(
+                        dataverseConfig,
+                        dvAuthLogger,
+                        dvHttpClient,
+                        memoryCache);
+                    
+                    var dataverseService = new DataverseService(
+                        dataverseAuthHelper,
+                        dataverseConfig.ResourceUrl + "/api/data/v9.2",
+                        dvLogger,
+                        dvHttpClient);
+
+                    // Create activity record with three fields
+                    var activityId = await dataverseService.CreateDocumentActivityAsync(
+                        subject: fileName,
+                        jdiFilename: blobFilePath,
+                        jdiUrl: sharePointUrl ?? string.Empty);
+
+                    dataverseRecordId = activityId.ToString();
+                    dataverseStatus = "Created";
+                    _logger.LogInformation("✓ Dataverse record created: {RecordId}", dataverseRecordId);
+                }
+                catch (Exception dvEx)
+                {
+                    // Option B: Fail entire operation if Dataverse creation fails
+                    _logger.LogError(dvEx, "❌ Failed to create Dataverse record after successful SharePoint upload");
+                    _logger.LogWarning("⚠️  File exists in SharePoint but not in Dataverse: {SharePointUrl}", sharePointUrl);
+                    
+                    throw new InvalidOperationException(
+                        $"SharePoint upload succeeded but Dataverse record creation failed: {dvEx.Message}. " +
+                        $"File is available at: {sharePointUrl}", 
+                        dvEx);
+                }
                 
                 successFiles.Add(new FileProcessingResult
                 {
                     FileName = blobFilePath,
                     Status = "Success",
-                    SharePointUrl = sharePointUrl
+                    SharePointUrl = sharePointUrl,
+                    DataverseRecordId = dataverseRecordId,
+                    DataverseStatus = dataverseStatus
                 });
             }
             catch (Azure.Identity.AuthenticationFailedException authEx)
@@ -295,8 +368,8 @@ public class ProcessBlobFiles
             {
                 Status = filesFailed == 0 ? "Success" : "Error",
                 Message = filesFailed == 0
-                    ? $"Successfully copied file to SharePoint"
-                    : $"Failed to copy file to SharePoint",
+                    ? $"Successfully copied file to SharePoint and created Dataverse record"
+                    : $"Failed to process file",
                 FolderPath = blobFilePath,
                 FilesCount = 1,
                 FilesProcessed = filesProcessed,
@@ -306,7 +379,7 @@ public class ProcessBlobFiles
             };
 
             _logger.LogInformation(
-                "Copy operation completed. Status: {Status}, Processed: {Processed}, Failed: {Failed}",
+                "File processing completed. Status: {Status}, Processed: {Processed}, Failed: {Failed}",
                 response.Status, response.FilesProcessed, response.FilesFailed);
 
             return new OkObjectResult(response);
